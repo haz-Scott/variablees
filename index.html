@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<title>Presión 3D — Plotly</title>
+<script src="https://cdn.plot.ly/plotly-latest.min.js"></script>
+</head>
+
+<body style="margin:0; background:#111; color:white;">
+
+<h2 style="text-align:center;">Presión 3D con Sliders</h2>
+
+<div id="grafica" style="width:90%; height:80vh; margin:auto;"></div>
+
+<script>
+// --------------------------
+// Función de presión
+// --------------------------
+function p(x, z, H, gamma, alpha) {
+    return gamma * (H - z) * (1 + alpha * x * x);
+}
+
+// --------------------------
+// Construir superficie
+// --------------------------
+function computeSurface(H, gamma, alpha) {
+    let L = 5;
+    let Nx = 60;
+    let Nz = 60;
+
+    let x_vals = [];
+    let z_vals = [];
+
+    for (let i = -L; i <= L; i += (2*L)/(Nx-1)) x_vals.push(i);
+    for (let i = 0; i <= H; i += H/(Nz-1)) z_vals.push(i);
+
+    let X = [];
+    let Z = [];
+    let P = [];
+
+    for (let zi of z_vals) {
+        let rowX = [];
+        let rowZ = [];
+        let rowP = [];
+        for (let xi of x_vals) {
+            rowX.push(xi);
+            rowZ.push(zi);
+            rowP.push(p(xi, zi, H, gamma, alpha));
+        }
+        X.push(rowX);
+        Z.push(rowZ);
+        P.push(rowP);
+    }
+
+    return {X, Z, P};
+}
+
+// --------------------------
+// Integral doble (fuerza)
+// --------------------------
+function fuerzaTotal(H, gamma, alpha) {
+    let L = 5;
+    let steps = 200;
+
+    let x_vals = [];
+    let z_vals = [];
+
+    for (let i = -L; i <= L; i += (2*L)/steps) x_vals.push(i);
+    for (let i = 0; i <= H; i += H/steps) z_vals.push(i);
+
+    let sum = 0;
+    for (let zi of z_vals) {
+        for (let xi of x_vals) {
+            sum += p(xi, zi, H, gamma, alpha);
+        }
+    }
+
+    let dx = (2*L)/steps;
+    let dz = H/steps;
+    return sum * dx * dz;
+}
+
+// --------------------------
+// Valores iniciales
+// --------------------------
+let H0 = 10;
+let gamma0 = 18;
+let alpha0 = 0.1;
+
+let surf = computeSurface(H0, gamma0, alpha0);
+
+// --------------------------
+// Gráfica
+// --------------------------
+let data = [{
+    type: "surface",
+    x: surf.X,
+    y: surf.Z,
+    z: surf.P,
+    colorscale: "Viridis"
+}];
+
+let layout = {
+    title: "Presión 3D — Fuerza total = " + fuerzaTotal(H0, gamma0, alpha0).toFixed(2) + " N",
+    width: 900,
+    height: 700,
+    scene: {
+        xaxis: {title: "x (curvatura)"},
+        yaxis: {title: "z (profundidad)"},
+        zaxis: {title: "p(x,z)"}
+    },
+    sliders: [
+        {
+            currentvalue: {prefix: "H = "},
+            pad: {t: 40},
+            steps: Array.from({length: 10}, (_, i) => {
+                let h = 2 + i * (18/9);
+                return {
+                    label: h.toFixed(1),
+                    method: "update",
+                    args: (function(){
+                        let s = computeSurface(h, gamma0, alpha0);
+                        return [
+                            {z: [s.P]},
+                            {title: "Presión 3D — Fuerza total = " + fuerzaTotal(h, gamma0, alpha0).toFixed(2) + " N"}
+                        ];
+                    })()
+                };
+            })
+        },
+        {
+            currentvalue: {prefix: "γ = "},
+            pad: {t: 75},
+            steps: Array.from({length: 10}, (_, i) => {
+                let g = 5 + i * (20/9);
+                return {
+                    label: g.toFixed(0),
+                    method: "update",
+                    args: (function(){
+                        let s = computeSurface(H0, g, alpha0);
+                        return [
+                            {z: [s.P]},
+                            {title: "Presión 3D — Fuerza total = " + fuerzaTotal(H0, g, alpha0).toFixed(2) + " N"}
+                        ];
+                    })()
+                };
+            })
+        },
+        {
+            currentvalue: {prefix: "α = "},
+            pad: {t: 110},
+            steps: Array.from({length: 10}, (_, i) => {
+                let a = i * (1/9);
+                return {
+                    label: a.toFixed(2),
+                    method: "update",
+                    args: (function(){
+                        let s = computeSurface(H0, gamma0, a);
+                        return [
+                            {z: [s.P]},
+                            {title: "Presión 3D — Fuerza total = " + fuerzaTotal(H0, gamma0, a).toFixed(2) + " N"}
+                        ];
+                    })()
+                };
+            })
+        }
+    ]
+};
+
+Plotly.newPlot("grafica", data, layout);
+</script>
+
+</body>
+</html>
